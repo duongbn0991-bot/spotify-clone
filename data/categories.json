@@ -1,0 +1,124 @@
+{
+  "categories": [
+    {
+      "id": 1,
+      "name": "Pop",
+      "icon": "🎵",
+      "color": "#FF6B6B",
+      "songCount": 1200,
+      "description": "Popular music for everyone"
+    },
+    {
+      "id": 2,
+      "name": "Rock",
+      "icon": "🎸",
+      "color": "#4ECDC4",
+      "songCount": 950,
+      "description": "Rock and alternative music"
+    },
+    {
+      "id": 3,
+      "name": "Hip-Hop",
+      "icon": "🎤",
+      "color": "#FFE66D",
+      "songCount": 1100,
+      "description": "Hip-hop and rap music"
+    },
+    {
+      "id": 4,
+      "name": "Jazz",
+      "icon": "🎷",
+      "color": "#95E1D3",
+      "songCount": 680,
+      "description": "Jazz and smooth music"
+    },
+    {
+      "id": 5,
+      "name": "Classical",
+      "icon": "🎻",
+      "color": "#C7B3E5",
+      "songCount": 520,
+      "description": "Classical and orchestral music"
+    },
+    {
+      "id": 6,
+      "name": "Electronic",
+      "icon": "🎚️",
+      "color": "#A8E6CF",
+      "songCount": 880,
+      "description": "Electronic and dance music"
+    },
+    {
+      "id": 7,
+      "name": "R&B",
+      "icon": "💿",
+      "color": "#FFD3B6",
+      "songCount": 750,
+      "description": "R&B and soul music"
+    },
+    {
+      "id": 8,
+      "name": "Country",
+      "icon": "🎼",
+      "color": "#FFAAA5",
+      "songCount": 620,
+      "description": "Country and folk music"
+    },
+    {
+      "id": 9,
+      "name": "Latin",
+      "icon": "🪕",
+      "color": "#FF8B94",
+      "songCount": 790,
+      "description": "Latin and Spanish music"
+    },
+    {
+      "id": 10,
+      "name": "K-Pop",
+      "icon": "🎧",
+      "color": "#FAB1A0",
+      "songCount": 930,
+      "description": "Korean pop music"
+    },
+    {
+      "id": 11,
+      "name": "Indie",
+      "icon": "🎹",
+      "color": "#FDCB6E",
+      "songCount": 640,
+      "description": "Independent and alternative music"
+    },
+    {
+      "id": 12,
+      "name": "Soul",
+      "icon": "❤️",
+      "color": "#FF7675",
+      "songCount": 510,
+      "description": "Soul and emotional music"
+    },
+    {
+      "id": 13,
+      "name": "Reggae",
+      "icon": "🌴",
+      "color": "#00B894",
+      "songCount": 480,
+      "description": "Reggae and island music"
+    },
+    {
+      "id": 14,
+      "name": "Metal",
+      "icon": "🤘",
+      "color": "#2D3436",
+      "songCount": 570,
+      "description": "Heavy metal and hard rock"
+    },
+    {
+      "id": 15,
+      "name": "Folk",
+      "icon": "🎶",
+      "color": "#D4A574",
+      "songCount": 450,
+      "description": "Folk and acoustic music"
+    }
+  ]
+}

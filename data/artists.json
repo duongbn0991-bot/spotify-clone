@@ -1,0 +1,104 @@
+{
+  "artists": [
+    {
+      "id": 1,
+      "name": "The Weeknd",
+      "genre": "Pop",
+      "followers": 85000000,
+      "image": "https://via.placeholder.com/200?text=The+Weeknd",
+      "bio": "Canadian singer, songwriter, and producer",
+      "verified": true,
+      "songCount": 45
+    },
+    {
+      "id": 2,
+      "name": "Taylor Swift",
+      "genre": "Pop",
+      "followers": 92000000,
+      "image": "https://via.placeholder.com/200?text=Taylor+Swift",
+      "bio": "American singer-songwriter",
+      "verified": true,
+      "songCount": 52
+    },
+    {
+      "id": 3,
+      "name": "Drake",
+      "genre": "Hip-Hop",
+      "followers": 75000000,
+      "image": "https://via.placeholder.com/200?text=Drake",
+      "bio": "Canadian rapper, singer, and songwriter",
+      "verified": true,
+      "songCount": 48
+    },
+    {
+      "id": 4,
+      "name": "Billie Eilish",
+      "genre": "Pop",
+      "followers": 68000000,
+      "image": "https://via.placeholder.com/200?text=Billie+Eilish",
+      "bio": "American singer and songwriter",
+      "verified": true,
+      "songCount": 35
+    },
+    {
+      "id": 5,
+      "name": "Ariana Grande",
+      "genre": "Pop",
+      "followers": 82000000,
+      "image": "https://via.placeholder.com/200?text=Ariana+Grande",
+      "bio": "American singer and actress",
+      "verified": true,
+      "songCount": 42
+    },
+    {
+      "id": 6,
+      "name": "Bad Bunny",
+      "genre": "Latin",
+      "followers": 79000000,
+      "image": "https://via.placeholder.com/200?text=Bad+Bunny",
+      "bio": "Puerto Rican rapper and singer",
+      "verified": true,
+      "songCount": 38
+    },
+    {
+      "id": 7,
+      "name": "BTS",
+      "genre": "K-Pop",
+      "followers": 71000000,
+      "image": "https://via.placeholder.com/200?text=BTS",
+      "bio": "South Korean boy band",
+      "verified": true,
+      "songCount": 50
+    },
+    {
+      "id": 8,
+      "name": "Dua Lipa",
+      "genre": "Pop",
+      "followers": 65000000,
+      "image": "https://via.placeholder.com/200?text=Dua+Lipa",
+      "bio": "British-Kosovar singer",
+      "verified": true,
+      "songCount": 33
+    },
+    {
+      "id": 9,
+      "name": "Post Malone",
+      "genre": "Hip-Hop",
+      "followers": 62000000,
+      "image": "https://via.placeholder.com/200?text=Post+Malone",
+      "bio": "American rapper, singer, and songwriter",
+      "verified": true,
+      "songCount": 40
+    },
+    {
+      "id": 10,
+      "name": "Eminem",
+      "genre": "Hip-Hop",
+      "followers": 70000000,
+      "image": "https://via.placeholder.com/200?text=Eminem",
+      "bio": "American rapper and record producer",
+      "verified": true,
+      "songCount": 55
+    }
+  ]
+}

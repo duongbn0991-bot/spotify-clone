@@ -1,0 +1,28 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "totalSongs": 10000,
+    "lastUpdated": "2026-07-25",
+    "categories": [
+      "Pop", "Rock", "Hip-Hop", "Jazz", "Classical", 
+      "Electronic", "R&B", "Country", "Latin", "K-Pop", 
+      "Indie", "Soul", "Reggae", "Metal", "Folk"
+    ],
+    "languages": [
+      "English", "Vietnamese", "Spanish", "French", "German", 
+      "Japanese", "Korean", "Chinese", "Italian", "Portuguese"
+    ]
+  },
+  "stats": {
+    "totalDuration": 450000,
+    "averageDuration": 270,
+    "totalArtists": 2500,
+    "totalAlbums": 3800,
+    "totalPlaylists": 150
+  },
+  "pagination": {
+    "defaultLimit": 50,
+    "maxLimit": 100,
+    "totalPages": 200
+  }
+}

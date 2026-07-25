@@ -1,0 +1,114 @@
+{
+  "albums": [
+    {
+      "id": 1,
+      "name": "Starboy",
+      "artist": "The Weeknd",
+      "artistId": 1,
+      "releaseDate": "2016-11-25",
+      "totalTracks": 13,
+      "cover": "https://via.placeholder.com/300?text=Starboy",
+      "genre": "Pop",
+      "description": "The second studio album by The Weeknd"
+    },
+    {
+      "id": 2,
+      "name": "1989",
+      "artist": "Taylor Swift",
+      "artistId": 2,
+      "releaseDate": "2014-10-27",
+      "totalTracks": 13,
+      "cover": "https://via.placeholder.com/300?text=1989",
+      "genre": "Pop",
+      "description": "The fifth studio album by Taylor Swift"
+    },
+    {
+      "id": 3,
+      "name": "Scorpion",
+      "artist": "Drake",
+      "artistId": 3,
+      "releaseDate": "2018-06-29",
+      "totalTracks": 25,
+      "cover": "https://via.placeholder.com/300?text=Scorpion",
+      "genre": "Hip-Hop",
+      "description": "The fifth studio album by Drake"
+    },
+    {
+      "id": 4,
+      "name": "When We All Fall Asleep, Where Do We Go?",
+      "artist": "Billie Eilish",
+      "artistId": 4,
+      "releaseDate": "2019-03-29",
+      "totalTracks": 13,
+      "cover": "https://via.placeholder.com/300?text=WWAFA",
+      "genre": "Pop",
+      "description": "The debut studio album by Billie Eilish"
+    },
+    {
+      "id": 5,
+      "name": "Thank U, Next",
+      "artist": "Ariana Grande",
+      "artistId": 5,
+      "releaseDate": "2019-02-08",
+      "totalTracks": 12,
+      "cover": "https://via.placeholder.com/300?text=Thank+U",
+      "genre": "Pop",
+      "description": "The fifth studio album by Ariana Grande"
+    },
+    {
+      "id": 6,
+      "name": "YHLQMDLG",
+      "artist": "Bad Bunny",
+      "artistId": 6,
+      "releaseDate": "2020-02-29",
+      "totalTracks": 16,
+      "cover": "https://via.placeholder.com/300?text=YHLQMDLG",
+      "genre": "Latin",
+      "description": "The third studio album by Bad Bunny"
+    },
+    {
+      "id": 7,
+      "name": "Map of the Soul: 7",
+      "artist": "BTS",
+      "artistId": 7,
+      "releaseDate": "2020-02-21",
+      "totalTracks": 20,
+      "cover": "https://via.placeholder.com/300?text=BTS+7",
+      "genre": "K-Pop",
+      "description": "The fourth studio album by BTS"
+    },
+    {
+      "id": 8,
+      "name": "Future Nostalgia",
+      "artist": "Dua Lipa",
+      "artistId": 8,
+      "releaseDate": "2020-03-27",
+      "totalTracks": 11,
+      "cover": "https://via.placeholder.com/300?text=Future+Nostalgia",
+      "genre": "Pop",
+      "description": "The second studio album by Dua Lipa"
+    },
+    {
+      "id": 9,
+      "name": "Hollywood's Bleeding",
+      "artist": "Post Malone",
+      "artistId": 9,
+      "releaseDate": "2019-09-06",
+      "totalTracks": 17,
+      "cover": "https://via.placeholder.com/300?text=Hollywood+Bleeding",
+      "genre": "Hip-Hop",
+      "description": "The second studio album by Post Malone"
+    },
+    {
+      "id": 10,
+      "name": "The Marshall Mathers LP2",
+      "artist": "Eminem",
+      "artistId": 10,
+      "releaseDate": "2013-11-05",
+      "totalTracks": 20,
+      "cover": "https://via.placeholder.com/300?text=MMLP2",
+      "genre": "Hip-Hop",
+      "description": "The eighth studio album by Eminem"
+    }
+  ]
+}
