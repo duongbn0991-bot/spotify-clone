@@ -1,0 +1,1458 @@
+CREATE TABLE songs (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  title VARCHAR(255) NOT NULL,
+  artist_id INT NOT NULL,
+  album_id INT NOT NULL,
+  duration INT,
+  genre VARCHAR(50),
+  release_date DATE,
+  plays BIGINT DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_artist (artist_id),
+  INDEX idx_album (album_id),
+  INDEX idx_genre (genre),
+  FOREIGN KEY (artist_id) REFERENCES artists(id),
+  FOREIGN KEY (album_id) REFERENCES albums(id)
+);
+
+CREATE TABLE artists (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL UNIQUE,
+  genre VARCHAR(50),
+  followers INT,
+  verified BOOLEAN
+);
+
+CREATE TABLE albums (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  artist_id INT NOT NULL,
+  release_date DATE,
+  total_tracks INT,
+  FOREIGN KEY (artist_id) REFERENCES artists(id)
+);
+
+CREATE TABLE playlists (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  user_id INT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);/**
+ * 🎵 Data Management System cho Music Player
+ * Quản lý 10.000+ bài hát với lazy loading, caching, và tìm kiếm nhanh
+ */
+
+class DataManager {
+  constructor() {
+    // Cache management
+    this.cache = new Map();
+    this.searchCache = new Map();
+    this.memoryCache = {
+      songs: [],
+      artists: [],
+      albums: [],
+      categories: [],
+      playlists: []
+    };
+
+    // Pagination
+    this.pageSize = 50;
+    this.currentPage = 0;
+    this.isLoading = false;
+
+    // Tracking
+    this.loadedPages = new Set();
+    this.totalPages = 200; // 10,000 songs / 50 per page
+    this.initialized = false;
+
+    // Performance
+    this.cacheExpiryTime = 30 * 60 * 1000; // 30 phút
+    this.lastCacheUpdate = {};
+  }
+
+  /**
+   * 🚀 Khởi tạo Data Manager
+   */
+  async initialize() {
+    if (this.initialized) {
+      console.log('✅ Data Manager đã được khởi tạo');
+      return;
+    }
+
+    try {
+      console.log('⏳ Khởi tạo Data Manager...');
+
+      // Tải metadata trước (nhỏ nhất)
+      await this.loadMetadata();
+
+      // Tải dữ liệu cơ bản (song, artists, albums)
+      await Promise.all([
+        this.loadCategories(),
+        this.loadArtists(),
+        this.loadAlbums(),
+        this.loadPlaylists()
+      ]);
+
+      // Tải trang đầu tiên của songs
+      await this.loadSongsPage(0);
+
+      this.initialized = true;
+      console.log('✅ Data Manager khởi tạo thành công!');
+      this.logStats();
+    } catch (error) {
+      console.error('❌ Lỗi khởi tạo Data Manager:', error);
+    }
+  }
+
+  /**
+   * 📊 Tải metadata (thông tin tổng quát)
+   */
+  async loadMetadata() {
+    if (this.isCacheValid('metadata')) {
+      return this.cache.get('metadata');
+    }
+
+    try {
+      const response = await fetch('/data/metadata.json');
+      const data = await response.json();
+      this.cache.set('metadata', data);
+      this.lastCacheUpdate['metadata'] = Date.now();
+      return data;
+    } catch (error) {
+      console.error('❌ Lỗi tải metadata:', error);
+      return { totalSongs: 10000, version: '1.0' };
+    }
+  }
+
+  /**
+   * 📂 Tải danh sách thể loại
+   */
+  async loadCategories() {
+    if (this.memoryCache.categories.length > 0) {
+      return this.memoryCache.categories;
+    }
+
+    try {
+      const response = await fetch('/data/categories.json');
+      const data = await response.json();
+      this.memoryCache.categories = data.categories || [];
+      this.cache.set('categories', data);
+      this.lastCacheUpdate['categories'] = Date.now();
+      return this.memoryCache.categories;
+    } catch (error) {
+      console.error('❌ Lỗi tải categories:', error);
+      return [];
+    }
+  }
+
+  /**
+   * 🎤 Tải danh sách nghệ sĩ
+   */
+  async loadArtists() {
+    if (this.memoryCache.artists.length > 0) {
+      return this.memoryCache.artists;
+    }
+
+    try {
+      const response = await fetch('/data/artists.json');
+      const data = await response.json();
+      this.memoryCache.artists = data.artists || [];
+      this.cache.set('artists', data);
+      this.lastCacheUpdate['artists'] = Date.now();
+      return this.memoryCache.artists;
+    } catch (error) {
+      console.error('❌ Lỗi tải artists:', error);
+      return [];
+    }
+  }
+
+  /**
+   * 💿 Tải danh sách album
+   */
+  async loadAlbums() {
+    if (this.memoryCache.albums.length > 0) {
+      return this.memoryCache.albums;
+    }
+
+    try {
+      const response = await fetch('/data/albums.json');
+      const data = await response.json();
+      this.memoryCache.albums = data.albums || [];
+      this.cache.set('albums', data);
+      this.lastCacheUpdate['albums'] = Date.now();
+      return this.memoryCache.albums;
+    } catch (error) {
+      console.error('❌ Lỗi tải albums:', error);
+      return [];
+    }
+  }
+
+  /**
+   * 🎵 Tải danh sách playlist
+   */
+  async loadPlaylists() {
+    if (this.memoryCache.playlists.length > 0) {
+      return this.memoryCache.playlists;
+    }
+
+    try {
+      const response = await fetch('/data/playlists.json');
+      const data = await response.json();
+      this.memoryCache.playlists = data.playlists || [];
+      this.cache.set('playlists', data);
+      this.lastCacheUpdate['playlists'] = Date.now();
+      return this.memoryCache.playlists;
+    } catch (error) {
+      console.error('❌ Lỗi tải playlists:', error);
+      return [];
+    }
+  }
+
+  /**
+   * 🎶 Tải bài hát theo trang (Lazy Loading)
+   * @param {number} page - Số trang (0-based)
+   */
+  async loadSongsPage(page = 0) {
+    // Kiểm tra cache
+    if (this.loadedPages.has(page)) {
+      const cacheKey = `songs-page-${page}`;
+      return this.cache.get(cacheKey) || [];
+    }
+
+    // Tránh load nhiều lần cùng lúc
+    if (this.isLoading) {
+      console.log(`⏳ Đang load trang ${page}...`);
+      return [];
+    }
+
+    this.isLoading = true;
+
+    try {
+      console.log(`📥 Tải trang ${page}...`);
+      
+      // Trong thực tế, fetch từ API
+      const response = await fetch(`/api/songs?page=${page}&limit=${this.pageSize}`);
+      const data = await response.json();
+
+      const cacheKey = `songs-page-${page}`;
+      this.cache.set(cacheKey, data);
+      this.memoryCache.songs = [...this.memoryCache.songs, ...data];
+      this.loadedPages.add(page);
+
+      console.log(`✅ Đã tải trang ${page} (${data.length} bài)`);
+      return data;
+    } catch (error) {
+      console.error(`❌ Lỗi tải trang ${page}:`, error);
+      return [];
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  /**
+   * 🔍 Tìm kiếm bài hát
+   * @param {string} query - Từ khóa tìm kiếm
+   * @param {string} type - Loại tìm: 'all', 'title', 'artist', 'album', 'genre'
+   */
+  async searchSongs(query, type = 'all') {
+    if (!query || query.trim().length === 0) return [];
+
+    const cacheKey = `search-${type}-${query.toLowerCase()}`;
+    
+    // Kiểm tra search cache
+    if (this.searchCache.has(cacheKey)) {
+      console.log(`💾 Lấy kết quả từ cache: ${query}`);
+      return this.searchCache.get(cacheKey);
+    }
+
+    try {
+      console.log(`🔎 Tìm kiếm: "${query}" (${type})`);
+      
+      const response = await fetch(`/api/search?q=${encodeURIComponent(query)}&type=${type}`);
+      const results = await response.json();
+
+      // Lưu vào cache
+      this.searchCache.set(cacheKey, results);
+      
+      // Tự động xóa cache sau 10 phút
+      setTimeout(() => this.searchCache.delete(cacheKey), 10 * 60 * 1000);
+
+      console.log(`✅ Tìm thấy ${results.length} kết quả`);
+      return results;
+    } catch (error) {
+      console.error('❌ Lỗi tìm kiếm:', error);
+      return [];
+    }
+  }
+
+  /**
+   * 🎸 Lấy bài hát theo nghệ sĩ
+   */
+  async getSongsByArtist(artistId, limit = 50) {
+    try {
+      const response = await fetch(`/api/songs/artist/${artistId}?limit=${limit}`);
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Lỗi lấy bài theo nghệ sĩ:', error);
+      return [];
+    }
+  }
+
+  /**
+   * 🎵 Lấy bài hát theo thể loại
+   */
+  async getSongsByGenre(genre, limit = 50) {
+    try {
+      const response = await fetch(`/api/songs/genre/${encodeURIComponent(genre)}?limit=${limit}`);
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Lỗi lấy bài theo thể loại:', error);
+      return [];
+    }
+  }
+
+  /**
+   * 💿 Lấy bài hát theo album
+   */
+  async getSongsByAlbum(albumId) {
+    try {
+      const response = await fetch(`/api/songs/album/${albumId}`);
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Lỗi lấy bài theo album:', error);
+      return [];
+    }
+  }
+
+  /**
+   * 🔥 Lấy bài hát trending (được nghe nhiều nhất)
+   */
+  async getTrendingSongs(limit = 20) {
+    const cacheKey = 'trending-songs';
+    if (this.isCacheValid(cacheKey)) {
+      return this.cache.get(cacheKey);
+    }
+
+    try {
+      const response = await fetch(`/api/songs/trending?limit=${limit}`);
+      const data = await response.json();
+      this.cache.set(cacheKey, data);
+      this.lastCacheUpdate[cacheKey] = Date.now();
+      return data;
+    } catch (error) {
+      console.error('❌ Lỗi lấy bài trending:', error);
+      return [];
+    }
+  }
+
+  /**
+   * 🆕 Lấy bài phát hành mới
+   */
+  async getNewReleases(limit = 20) {
+    const cacheKey = 'new-releases';
+    if (this.isCacheValid(cacheKey)) {
+      return this.cache.get(cacheKey);
+    }
+
+    try {
+      const response = await fetch(`/api/songs/new?limit=${limit}`);
+      const data = await response.json();
+      this.cache.set(cacheKey, data);
+      this.lastCacheUpdate[cacheKey] = Date.now();
+      return data;
+    } catch (error) {
+      console.error('❌ Lỗi lấy bài phát hành mới:', error);
+      return [];
+    }
+  }
+
+  /**
+   * ❤️ Lấy bài hát yêu thích (từ localStorage)
+   */
+  getFavoriteSongs() {
+    try {
+      const favorites = localStorage.getItem('favorites');
+      return favorites ? JSON.parse(favorites) : [];
+    } catch (error) {
+      console.error('❌ Lỗi lấy bài yêu thích:', error);
+      return [];
+    }
+  }
+
+  /**
+   * ❤️ Thêm bài hát vào yêu thích
+   */
+  addToFavorites(songId) {
+    try {
+      let favorites = this.getFavoriteSongs();
+      if (!favorites.includes(songId)) {
+        favorites.push(songId);
+        localStorage.setItem('favorites', JSON.stringify(favorites));
+        console.log(`❤️ Đã thêm bài ${songId} vào yêu thích`);
+      }
+    } catch (error) {
+      console.error('❌ Lỗi thêm yêu thích:', error);
+    }
+  }
+
+  /**
+   * 💔 Xóa bài hát khỏi yêu thích
+   */
+  removeFromFavorites(songId) {
+    try {
+      let favorites = this.getFavoriteSongs();
+      favorites = favorites.filter(id => id !== songId);
+      localStorage.setItem('favorites', JSON.stringify(favorites));
+      console.log(`💔 Đã xóa bài ${songId} khỏi yêu thích`);
+    } catch (error) {
+      console.error('❌ Lỗi xóa yêu thích:', error);
+    }
+  }
+
+  /**
+   * 📜 Lấy lịch sử nghe (từ localStorage)
+   */
+  getHistory() {
+    try {
+      const history = localStorage.getItem('playHistory');
+      return history ? JSON.parse(history) : [];
+    } catch (error) {
+      console.error('❌ Lỗi lấy lịch sử:', error);
+      return [];
+    }
+  }
+
+  /**
+   * 📝 Thêm bài hát vào lịch sử
+   */
+  addToHistory(songId) {
+    try {
+      let history = this.getHistory();
+      // Xóa nếu đã tồn tại để đưa lên đầu
+      history = history.filter(id => id !== songId);
+      history.unshift(songId);
+      // Giữ tối đa 100 bài
+      history = history.slice(0, 100);
+      localStorage.setItem('playHistory', JSON.stringify(history));
+    } catch (error) {
+      console.error('❌ Lỗi thêm lịch sử:', error);
+    }
+  }
+
+  /**
+   * 🎵 Lấy bài hát by ID
+   */
+  async getSongById(songId) {
+    try {
+      const response = await fetch(`/api/songs/${songId}`);
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Lỗi lấy bài hát:', error);
+      return null;
+    }
+  }
+
+  /**
+   * 🎤 Lấy thông tin nghệ sĩ
+   */
+  async getArtistById(artistId) {
+    try {
+      const response = await fetch(`/api/artists/${artistId}`);
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Lỗi lấy thông tin nghệ sĩ:', error);
+      return null;
+    }
+  }
+
+  /**
+   * 💿 Lấy thông tin album
+   */
+  async getAlbumById(albumId) {
+    try {
+      const response = await fetch(`/api/albums/${albumId}`);
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Lỗi lấy thông tin album:', error);
+      return null;
+    }
+  }
+
+  /**
+   * 🎵 Lấy playlist by ID
+   */
+  async getPlaylistById(playlistId) {
+    try {
+      const response = await fetch(`/api/playlists/${playlistId}`);
+      return await response.json();
+    } catch (error) {
+      console.error('❌ Lỗi lấy playlist:', error);
+      return null;
+    }
+  }
+
+  /**
+   * ✅ Kiểm tra cache còn hiệu lực
+   */
+  isCacheValid(key) {
+    if (!this.cache.has(key)) return false;
+    
+    const lastUpdate = this.lastCacheUpdate[key] || 0;
+    const now = Date.now();
+    
+    return (now - lastUpdate) < this.cacheExpiryTime;
+  }
+
+  /**
+   * 🗑️ Xóa cache
+   */
+  clearCache() {
+    console.log('🗑️ Xóa tất cả cache...');
+    this.cache.clear();
+    this.searchCache.clear();
+    this.loadedPages.clear();
+    this.memoryCache.songs = [];
+    console.log('✅ Cache đã được xóa');
+  }
+
+  /**
+   * 📊 Hiển thị thống kê
+   */
+  logStats() {
+    console.table({
+      'Cache Size': this.cache.size,
+      'Search Cache': this.searchCache.size,
+      'Loaded Pages': this.loadedPages.size,
+      'Total Cached Songs': this.memoryCache.songs.length,
+      'Categories': this.memoryCache.categories.length,
+      'Artists': this.memoryCache.artists.length,
+      'Albums': this.memoryCache.albums.length,
+      'Playlists': this.memoryCache.playlists.length
+    });
+  }
+
+  /**
+   * 📈 Lấy thống kê
+   */
+  getStats() {
+    return {
+      cacheSize: this.cache.size,
+      searchCacheSize: this.searchCache.size,
+      loadedPages: this.loadedPages.size,
+      cachedSongs: this.memoryCache.songs.length,
+      categories: this.memoryCache.categories.length,
+      artists: this.memoryCache.artists.length,
+      albums: this.memoryCache.albums.length,
+      playlists: this.memoryCache.playlists.length
+    };
+  }
+}
+
+// 🌍 Tạo instance global
+const dataManager = new DataManager();
+
+// Auto-initialize when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+  dataManager.initialize();
+});
+// songs.js - Handle song data endpoints
+const express = require('express');
+const router = express.Router();
+const fs = require('fs').promises;
+
+// Cache all song data in memory
+let songsCache = null;
+
+async function loadAllSongs() {
+  if (songsCache) return songsCache;
+  
+  // Load songs from database/file
+  // For 10,000 songs, use pagination or database
+  const data = await fs.readFile('./data/songs-sample.json', 'utf8');
+  songsCache = JSON.parse(data);
+  return songsCache;
+}
+
+// Get paginated songs
+router.get('/songs', async (req, res) => {
+  const { page = 0, limit = 50 } = req.query;
+  const allSongs = await loadAllSongs();
+  
+  const startIndex = page * limit;
+  const endIndex = startIndex + limit;
+  
+  res.json({
+    page,
+    limit,
+    total: allSongs.songs.length,
+    data: allSongs.songs.slice(startIndex, endIndex)
+  });
+});
+
+// Search songs
+router.get('/search', async (req, res) => {
+  const { q, type = 'all' } = req.query;
+  const allSongs = await loadAllSongs();
+  
+  let results = allSongs.songs;
+  
+  if (type === 'title') {
+    results = results.filter(s => s.title.includes(q));
+  } else if (type === 'artist') {
+    results = results.filter(s => s.artist.includes(q));
+  } else if (type === 'album') {
+    results = results.filter(s => s.album.includes(q));
+  }
+  
+  res.json(results.slice(0, 50));
+});
+
+// Get trending songs
+router.get('/songs/trending', async (req, res) => {
+  const { limit = 20 } = req.query;
+  const allSongs = await loadAllSongs();
+  
+  const trending = allSongs.songs
+    .sort((a, b) => b.plays - a.plays)
+    .slice(0, limit);
+  
+  res.json(trending);
+});
+
+module.exports = router;
+// songs.js - Handle song data endpoints
+const express = require('express');
+const router = express.Router();
+const fs = require('fs').promises;
+
+// Cache all song data in memory
+let songsCache = null;
+
+async function loadAllSongs() {
+  if (songsCache) return songsCache;
+  
+  // Load songs from database/file
+  // For 10,000 songs, use pagination or database
+  const data = await fs.readFile('./data/songs-sample.json', 'utf8');
+  songsCache = JSON.parse(data);
+  return songsCache;
+}
+
+// Get paginated songs
+router.get('/songs', async (req, res) => {
+  const { page = 0, limit = 50 } = req.query;
+  const allSongs = await loadAllSongs();
+  
+  const startIndex = page * limit;
+  const endIndex = startIndex + limit;
+  
+  res.json({
+    page,
+    limit,
+    total: allSongs.songs.length,
+    data: allSongs.songs.slice(startIndex, endIndex)
+  });
+});
+
+// Search songs
+router.get('/search', async (req, res) => {
+  const { q, type = 'all' } = req.query;
+  const allSongs = await loadAllSongs();
+  
+  let results = allSongs.songs;
+  
+  if (type === 'title') {
+    results = results.filter(s => s.title.includes(q));
+  } else if (type === 'artist') {
+    results = results.filter(s => s.artist.includes(q));
+  } else if (type === 'album') {
+    results = results.filter(s => s.album.includes(q));
+  }
+  
+  res.json(results.slice(0, 50));
+});
+
+// Get trending songs
+router.get('/songs/trending', async (req, res) => {
+  const { limit = 20 } = req.query;
+  const allSongs = await loadAllSongs();
+  
+  const trending = allSongs.songs
+    .sort((a, b) => b.plays - a.plays)
+    .slice(0, limit);
+  
+  res.json(trending);
+});
+
+module.exports = router;
+class DataManager {
+  constructor() {
+    this.cache = new Map();
+    this.pageSize = 50;
+    this.allSongs = [];
+    this.searchCache = new Map();
+  }
+
+  // Initialize all data
+  async initialize() {
+    await this.loadCategories();
+    await this.loadArtists();
+    await this.loadAlbums();
+    await this.loadPlaylists();
+  }
+
+  // Lazy load songs with pagination
+  async loadSongs(page = 0, limit = 50) {
+    const cacheKey = `songs-page-${page}`;
+    if (this.cache.has(cacheKey)) return this.cache.get(cacheKey);
+
+    const response = await fetch(`/api/songs?page=${page}&limit=${limit}`);
+    const data = await response.json();
+    this.cache.set(cacheKey, data);
+    return data;
+  }
+
+  // Search across all fields
+  async searchSongs(query, type = 'all') {
+    const cacheKey = `search-${type}-${query}`;
+    if (this.searchCache.has(cacheKey)) return this.searchCache.get(cacheKey);
+
+    const response = await fetch(`/api/search?q=${query}&type=${type}`);
+    const results = await response.json();
+    this.searchCache.set(cacheKey, results);
+    return results;
+  }
+
+  // Get by category
+  async getSongsByGenre(genre) {
+    return await fetch(`/api/songs/genre/${genre}`).then(r => r.json());
+  }
+
+  // Get by artist
+  async getSongsByArtist(artistId) {
+    return await fetch(`/api/songs/artist/${artistId}`).then(r => r.json());
+  }
+
+  // Get trending
+  async getTrendingSongs(limit = 20) {
+    return await fetch(`/api/songs/trending?limit=${limit}`).then(r => r.json());
+  }
+
+  // Clear cache
+  clearCache() {
+    this.cache.clear();
+    this.searchCache.clear();
+  }
+}
+
+const dataManager = new DataManager();
+{
+  "metadata": {
+    "version": "1.0",
+    "totalSongs": 10000,
+    "categories": 15,
+    "totalArtists": 2500,
+    "totalAlbums": 3800,
+    "totalPlaylists": 150
+  }
+}
+{
+  "playlists": [
+    {
+      "id": 1,
+      "name": "Today's Top Hits",
+      "totalSongs": 50,
+      "songs": [1, 2, 3]
+    }
+  ]
+}
+{
+  "albums": [
+    {
+      "id": 1,
+      "name": "Starboy",
+      "artist": "The Weeknd",
+      "totalTracks": 13,
+      "genre": "Pop"
+    }
+  ]
+}
+{
+  "artists": [
+    {
+      "id": 1,
+      "name": "The Weeknd",
+      "genre": "Pop",
+      "followers": 85000000,
+      "verified": true,
+      "songCount": 45
+    }
+  ]
+}
+{
+  "categories": [
+    {"id": 1, "name": "Pop", "icon": "🎵", "color": "#FF6B6B", "songCount": 1200},
+    {"id": 2, "name": "Rock", "icon": "🎸", "color": "#4ECDC4", "songCount": 950}
+  ]
+}
+{
+  "playlists": [
+    {
+      "id": 1,
+      "name": "Today's Top Hits",
+      "description": "The biggest hits right now",
+      "image": "https://via.placeholder.com/300?text=Top+Hits",
+      "totalSongs": 50,
+      "totalDuration": 12500,
+      "isPublic": true,
+      "followers": 5000000,
+      "createdDate": "2023-01-15",
+      "songs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    },
+    {
+      "id": 2,
+      "name": "Pop Rising",
+      "description": "New pop hits you need to hear",
+      "image": "https://via.placeholder.com/300?text=Pop+Rising",
+      "totalSongs": 45,
+      "totalDuration": 11800,
+      "isPublic": true,
+      "followers": 3200000,
+      "createdDate": "2023-02-10",
+      "songs": [1, 4, 5, 8, 2]
+    },
+    {
+      "id": 3,
+      "name": "Chill Vibes",
+      "description": "Relaxing music for any mood",
+      "image": "https://via.placeholder.com/300?text=Chill+Vibes",
+      "totalSongs": 60,
+      "totalDuration": 15200,
+      "isPublic": true,
+      "followers": 4100000,
+      "createdDate": "2023-03-05",
+      "songs": [4, 8, 10, 5, 9]
+    },
+    {
+      "id": 4,
+      "name": "Hip Hop Central",
+      "description": "The hottest hip-hop tracks",
+      "image": "https://via.placeholder.com/300?text=Hip+Hop",
+      "totalSongs": 40,
+      "totalDuration": 10800,
+      "isPublic": true,
+      "followers": 2800000,
+      "createdDate": "2023-04-12",
+      "songs": [3, 9, 7, 10]
+    },
+    {
+      "id": 5,
+      "name": "Workout Energy",
+      "description": "High energy tracks for your workout",
+      "image": "https://via.placeholder.com/300?text=Workout",
+      "totalSongs": 35,
+      "totalDuration": 9500,
+      "isPublic": true,
+      "followers": 1900000,
+      "createdDate": "2023-05-08",
+      "songs": [1, 3, 6, 7, 9]
+    },
+    {
+      "id": 6,
+      "name": "Late Night Study",
+      "description": "Focus music for late night studying",
+      "image": "https://via.placeholder.com/300?text=Study",
+      "totalSongs": 55,
+      "totalDuration": 14200,
+      "isPublic": true,
+      "followers": 2200000,
+      "createdDate": "2023-06-20",
+      "songs": [8, 4, 5, 10, 2]
+    },
+    {
+      "id": 7,
+      "name": "Love Songs",
+      "description": "Greatest love songs of all time",
+      "image": "https://via.placeholder.com/300?text=Love",
+      "totalSongs": 42,
+      "totalDuration": 11500,
+      "isPublic": true,
+      "followers": 3500000,
+      "createdDate": "2023-07-14",
+      "songs": [2, 4, 5, 8, 10]
+    },
+    {
+      "id": 8,
+      "name": "New Music Friday",
+      "description": "Fresh releases every week",
+      "image": "https://via.placeholder.com/300?text=New+Music",
+      "totalSongs": 38,
+      "totalDuration": 9800,
+      "isPublic": true,
+      "followers": 1600000,
+      "createdDate": "2023-08-03",
+      "songs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    },
+    {
+      "id": 9,
+      "name": "My Favorites",
+      "description": "My personal collection of favorites",
+      "image": "https://via.placeholder.com/300?text=Favorites",
+      "totalSongs": 25,
+      "totalDuration": 6500,
+      "isPublic": false,
+      "followers": 0,
+      "createdDate": "2023-09-01",
+      "songs": [1, 3, 5, 7, 9]
+    },
+    {
+      "id": 10,
+      "name": "Party Mix",
+      "description": "Dance all night long",
+      "image": "https://via.placeholder.com/300?text=Party",
+      "totalSongs": 48,
+      "totalDuration": 12800,
+      "isPublic": true,
+      "followers": 2700000,
+      "createdDate": "2023-10-10",
+      "songs": [1, 2, 3, 4, 6, 7, 9, 10]
+    }
+  ]
+}
+{
+  "songs": [
+    {
+      "id": 1,
+      "title": "Blinding Lights",
+      "artist": "The Weeknd",
+      "artistId": 1,
+      "album": "After Hours",
+      "albumId": 1,
+      "duration": 200,
+      "genre": "Pop",
+      "releaseDate": "2019-11-29",
+      "cover": "https://via.placeholder.com/200?text=Blinding+Lights",
+      "url": "/music/blinding-lights.mp3",
+      "explicit": false,
+      "plays": 3500000000,
+      "liked": false,
+      "year": 2019
+    },
+    {
+      "id": 2,
+      "title": "Anti-Hero",
+      "artist": "Taylor Swift",
+      "artistId": 2,
+      "album": "Midnights",
+      "albumId": 2,
+      "duration": 228,
+      "genre": "Pop",
+      "releaseDate": "2022-10-21",
+      "cover": "https://via.placeholder.com/200?text=Anti-Hero",
+      "url": "/music/anti-hero.mp3",
+      "explicit": false,
+      "plays": 2800000000,
+      "liked": false,
+      "year": 2022
+    },
+    {
+      "id": 3,
+      "title": "Hotline Bling",
+      "artist": "Drake",
+      "artistId": 3,
+      "album": "Views",
+      "albumId": 3,
+      "duration": 218,
+      "genre": "Hip-Hop",
+      "releaseDate": "2015-07-31",
+      "cover": "https://via.placeholder.com/200?text=Hotline+Bling",
+      "url": "/music/hotline-bling.mp3",
+      "explicit": false,
+      "plays": 2500000000,
+      "liked": false,
+      "year": 2015
+    },
+    {
+      "id": 4,
+      "title": "bad guy",
+      "artist": "Billie Eilish",
+      "artistId": 4,
+      "album": "When We All Fall Asleep, Where Do We Go?",
+      "albumId": 4,
+      "duration": 194,
+      "genre": "Pop",
+      "releaseDate": "2019-03-29",
+      "cover": "https://via.placeholder.com/200?text=bad+guy",
+      "url": "/music/bad-guy.mp3",
+      "explicit": true,
+      "plays": 2200000000,
+      "liked": false,
+      "year": 2019
+    },
+    {
+      "id": 5,
+      "title": "thank u, next",
+      "artist": "Ariana Grande",
+      "artistId": 5,
+      "album": "Thank U, Next",
+      "albumId": 5,
+      "duration": 207,
+      "genre": "Pop",
+      "releaseDate": "2019-02-08",
+      "cover": "https://via.placeholder.com/200?text=thank+u",
+      "url": "/music/thank-u-next.mp3",
+      "explicit": false,
+      "plays": 2400000000,
+      "liked": false,
+      "year": 2019
+    },
+    {
+      "id": 6,
+      "title": "Tití Me Preguntó",
+      "artist": "Bad Bunny",
+      "artistId": 6,
+      "album": "Un Verano Sin Ti",
+      "albumId": 6,
+      "duration": 264,
+      "genre": "Latin",
+      "releaseDate": "2022-06-10",
+      "cover": "https://via.placeholder.com/200?text=Titi",
+      "url": "/music/titi.mp3",
+      "explicit": false,
+      "plays": 1800000000,
+      "liked": false,
+      "year": 2022
+    },
+    {
+      "id": 7,
+      "title": "Dynamite",
+      "artist": "BTS",
+      "artistId": 7,
+      "album": "Dynamite",
+      "albumId": 7,
+      "duration": 200,
+      "genre": "K-Pop",
+      "releaseDate": "2020-08-21",
+      "cover": "https://via.placeholder.com/200?text=Dynamite",
+      "url": "/music/dynamite.mp3",
+      "explicit": false,
+      "plays": 2000000000,
+      "liked": false,
+      "year": 2020
+    },
+    {
+      "id": 8,
+      "title": "Levitating",
+      "artist": "Dua Lipa",
+      "artistId": 8,
+      "album": "Future Nostalgia",
+      "albumId": 8,
+      "duration": 203,
+      "genre": "Pop",
+      "releaseDate": "2020-03-27",
+      "cover": "https://via.placeholder.com/200?text=Levitating",
+      "url": "/music/levitating.mp3",
+      "explicit": false,
+      "plays": 2100000000,
+      "liked": false,
+      "year": 2020
+    },
+    {
+      "id": 9,
+      "title": "Circles",
+      "artist": "Post Malone",
+      "artistId": 9,
+      "album": "Hollywood's Bleeding",
+      "albumId": 9,
+      "duration": 200,
+      "genre": "Hip-Hop",
+      "releaseDate": "2019-09-06",
+      "cover": "https://via.placeholder.com/200?text=Circles",
+      "url": "/music/circles.mp3",
+      "explicit": false,
+      "plays": 1950000000,
+      "liked": false,
+      "year": 2019
+    },
+    {
+      "id": 10,
+      "title": "Lose Yourself",
+      "artist": "Eminem",
+      "artistId": 10,
+      "album": "8 Mile",
+      "albumId": 10,
+      "duration": 326,
+      "genre": "Hip-Hop",
+      "releaseDate": "2002-10-28",
+      "cover": "https://via.placeholder.com/200?text=Lose+Yourself",
+      "url": "/music/lose-yourself.mp3",
+      "explicit": true,
+      "plays": 2700000000,
+      "liked": false,
+      "year": 2002
+    }
+  ]
+}
+{
+  "albums": [
+    {
+      "id": 1,
+      "name": "Starboy",
+      "artist": "The Weeknd",
+      "artistId": 1,
+      "releaseDate": "2016-11-25",
+      "totalTracks": 13,
+      "cover": "https://via.placeholder.com/300?text=Starboy",
+      "genre": "Pop",
+      "description": "The second studio album by The Weeknd"
+    },
+    {
+      "id": 2,
+      "name": "1989",
+      "artist": "Taylor Swift",
+      "artistId": 2,
+      "releaseDate": "2014-10-27",
+      "totalTracks": 13,
+      "cover": "https://via.placeholder.com/300?text=1989",
+      "genre": "Pop",
+      "description": "The fifth studio album by Taylor Swift"
+    },
+    {
+      "id": 3,
+      "name": "Scorpion",
+      "artist": "Drake",
+      "artistId": 3,
+      "releaseDate": "2018-06-29",
+      "totalTracks": 25,
+      "cover": "https://via.placeholder.com/300?text=Scorpion",
+      "genre": "Hip-Hop",
+      "description": "The fifth studio album by Drake"
+    },
+    {
+      "id": 4,
+      "name": "When We All Fall Asleep, Where Do We Go?",
+      "artist": "Billie Eilish",
+      "artistId": 4,
+      "releaseDate": "2019-03-29",
+      "totalTracks": 13,
+      "cover": "https://via.placeholder.com/300?text=WWAFA",
+      "genre": "Pop",
+      "description": "The debut studio album by Billie Eilish"
+    },
+    {
+      "id": 5,
+      "name": "Thank U, Next",
+      "artist": "Ariana Grande",
+      "artistId": 5,
+      "releaseDate": "2019-02-08",
+      "totalTracks": 12,
+      "cover": "https://via.placeholder.com/300?text=Thank+U",
+      "genre": "Pop",
+      "description": "The fifth studio album by Ariana Grande"
+    },
+    {
+      "id": 6,
+      "name": "YHLQMDLG",
+      "artist": "Bad Bunny",
+      "artistId": 6,
+      "releaseDate": "2020-02-29",
+      "totalTracks": 16,
+      "cover": "https://via.placeholder.com/300?text=YHLQMDLG",
+      "genre": "Latin",
+      "description": "The third studio album by Bad Bunny"
+    },
+    {
+      "id": 7,
+      "name": "Dynamite",
+      "artist": "BTS",
+      "artistId": 7,
+      "releaseDate": "2020-08-21",
+      "totalTracks": 8,
+      "cover": "https://via.placeholder.com/300?text=BTS",
+      "genre": "K-Pop",
+      "description": "An album by BTS featuring the hit single Dynamite"
+    },
+    {
+      "id": 8,
+      "name": "Future Nostalgia",
+      "artist": "Dua Lipa",
+      "artistId": 8,
+      "releaseDate": "2020-03-27",
+      "totalTracks": 11,
+      "cover": "https://via.placeholder.com/300?text=Future+Nostalgia",
+      "genre": "Pop",
+      "description": "The second studio album by Dua Lipa"
+    },
+    {
+      "id": 9,
+      "name": "Hollywood's Bleeding",
+      "artist": "Post Malone",
+      "artistId": 9,
+      "releaseDate": "2019-09-06",
+      "totalTracks": 17,
+      "cover": "https://via.placeholder.com/300?text=Hollywood+Bleeding",
+      "genre": "Hip-Hop",
+      "description": "The second studio album by Post Malone"
+    },
+    {
+      "id": 10,
+      "name": "The Marshall Mathers LP2",
+      "artist": "Eminem",
+      "artistId": 10,
+      "releaseDate": "2013-11-05",
+      "totalTracks": 20,
+      "cover": "https://via.placeholder.com/300?text=MMLP2",
+      "genre": "Hip-Hop",
+      "description": "The eighth studio album by Eminem"
+    }
+  ]
+}
+{
+  "artists": [
+    {
+      "id": 1,
+      "name": "The Weeknd",
+      "genre": "Pop",
+      "followers": 85000000,
+      "image": "https://via.placeholder.com/200?text=The+Weeknd",
+      "bio": "Canadian singer, songwriter, and producer",
+      "verified": true,
+      "songCount": 45
+    },
+    {
+      "id": 2,
+      "name": "Taylor Swift",
+      "genre": "Pop",
+      "followers": 92000000,
+      "image": "https://via.placeholder.com/200?text=Taylor+Swift",
+      "bio": "American singer-songwriter",
+      "verified": true,
+      "songCount": 52
+    },
+    {
+      "id": 3,
+      "name": "Drake",
+      "genre": "Hip-Hop",
+      "followers": 75000000,
+      "image": "https://via.placeholder.com/200?text=Drake",
+      "bio": "Canadian rapper, singer, and songwriter",
+      "verified": true,
+      "songCount": 48
+    },
+    {
+      "id": 4,
+      "name": "Billie Eilish",
+      "genre": "Pop",
+      "followers": 68000000,
+      "image": "https://via.placeholder.com/200?text=Billie+Eilish",
+      "bio": "American singer and songwriter",
+      "verified": true,
+      "songCount": 35
+    },
+    {
+      "id": 5,
+      "name": "Ariana Grande",
+      "genre": "Pop",
+      "followers": 82000000,
+      "image": "https://via.placeholder.com/200?text=Ariana+Grande",
+      "bio": "American singer and actress",
+      "verified": true,
+      "songCount": 42
+    },
+    {
+      "id": 6,
+      "name": "Bad Bunny",
+      "genre": "Latin",
+      "followers": 79000000,
+      "image": "https://via.placeholder.com/200?text=Bad+Bunny",
+      "bio": "Puerto Rican rapper and singer",
+      "verified": true,
+      "songCount": 38
+    },
+    {
+      "id": 7,
+      "name": "BTS",
+      "genre": "K-Pop",
+      "followers": 71000000,
+      "image": "https://via.placeholder.com/200?text=BTS",
+      "bio": "South Korean boy band",
+      "verified": true,
+      "songCount": 50
+    },
+    {
+      "id": 8,
+      "name": "Dua Lipa",
+      "genre": "Pop",
+      "followers": 65000000,
+      "image": "https://via.placeholder.com/200?text=Dua+Lipa",
+      "bio": "British-Kosovar singer",
+      "verified": true,
+      "songCount": 33
+    },
+    {
+      "id": 9,
+      "name": "Post Malone",
+      "genre": "Hip-Hop",
+      "followers": 62000000,
+      "image": "https://via.placeholder.com/200?text=Post+Malone",
+      "bio": "American rapper, singer, and songwriter",
+      "verified": true,
+      "songCount": 40
+    },
+    {
+      "id": 10,
+      "name": "Eminem",
+      "genre": "Hip-Hop",
+      "followers": 70000000,
+      "image": "https://via.placeholder.com/200?text=Eminem",
+      "bio": "American rapper and record producer",
+      "verified": true,
+      "songCount": 55
+    }
+  ]
+}
+{
+  "categories": [
+    {
+      "id": 1,
+      "name": "Pop",
+      "icon": "🎵",
+      "color": "#FF6B6B",
+      "songCount": 1200,
+      "description": "Popular music for everyone"
+    },
+    {
+      "id": 2,
+      "name": "Rock",
+      "icon": "🎸",
+      "color": "#4ECDC4",
+      "songCount": 950,
+      "description": "Rock and alternative music"
+    },
+    {
+      "id": 3,
+      "name": "Hip-Hop",
+      "icon": "🎤",
+      "color": "#FFE66D",
+      "songCount": 1100,
+      "description": "Hip-hop and rap music"
+    },
+    {
+      "id": 4,
+      "name": "Jazz",
+      "icon": "🎷",
+      "color": "#95E1D3",
+      "songCount": 680,
+      "description": "Jazz and smooth music"
+    },
+    {
+      "id": 5,
+      "name": "Classical",
+      "icon": "🎻",
+      "color": "#C7B3E5",
+      "songCount": 520,
+      "description": "Classical and orchestral music"
+    },
+    {
+      "id": 6,
+      "name": "Electronic",
+      "icon": "🎚️",
+      "color": "#A8E6CF",
+      "songCount": 880,
+      "description": "Electronic and dance music"
+    },
+    {
+      "id": 7,
+      "name": "R&B",
+      "icon": "💿",
+      "color": "#FFD3B6",
+      "songCount": 750,
+      "description": "R&B and soul music"
+    },
+    {
+      "id": 8,
+      "name": "Country",
+      "icon": "🎼",
+      "color": "#FFAAA5",
+      "songCount": 620,
+      "description": "Country and folk music"
+    },
+    {
+      "id": 9,
+      "name": "Latin",
+      "icon": "🪕",
+      "color": "#FF8B94",
+      "songCount": 790,
+      "description": "Latin and Spanish music"
+    },
+    {
+      "id": 10,
+      "name": "K-Pop",
+      "icon": "��",
+      "color": "#FAB1A0",
+      "songCount": 930,
+      "description": "Korean pop music"
+    },
+    {
+      "id": 11,
+      "name": "Indie",
+      "icon": "🎹",
+      "color": "#FDCB6E",
+      "songCount": 640,
+      "description": "Independent and alternative music"
+    },
+    {
+      "id": 12,
+      "name": "Soul",
+      "icon": "❤️",
+      "color": "#FF7675",
+      "songCount": 510,
+      "description": "Soul and emotional music"
+    },
+    {
+      "id": 13,
+      "name": "Reggae",
+      "icon": "🌴",
+      "color": "#00B894",
+      "songCount": 480,
+      "description": "Reggae and island music"
+    },
+    {
+      "id": 14,
+      "name": "Metal",
+      "icon": "🤘",
+      "color": "#2D3436",
+      "songCount": 570,
+      "description": "Heavy metal and hard rock"
+    },
+    {
+      "id": 15,
+      "name": "Folk",
+      "icon": "🎶",
+      "color": "#D4A574",
+      "songCount": 450,
+      "description": "Folk and acoustic music"
+    }
+  ]
+}
+{
+  "metadata": {
+    "version": "1.0",
+    "totalSongs": 10000,
+    "lastUpdated": "2026-07-25",
+    "categories": ["Pop", "Rock", "Hip-Hop", "Jazz", "Classical", "Electronic", "R&B", "Country", "Latin", "K-Pop", "Indie", "Soul", "Reggae", "Metal", "Folk"],
+    "languages": ["English", "Vietnamese", "Spanish", "French", "German", "Japanese", "Korean", "Chinese", "Italian", "Portuguese"]
+  },
+  "stats": {
+    "totalDuration": 450000,
+    "averageDuration": 270,
+    "totalArtists": 2500,
+    "totalAlbums": 3800,
+    "totalPlaylists": 150
+  },
+  "pagination": {
+    "defaultLimit": 50,
+    "maxLimit": 100,
+    "totalPages": 200
+  }
+}
